@@ -14,6 +14,23 @@
 
 int main(int argc, char **argv) {
 
+	char *env;
+
+	env = getenv("TMP");
+	if(env == NULL)
+		env = getenv("TMPDIR");
+	if(env == NULL)
+		env = getenv("TEMP");
+	if(env == NULL) {
+		fprintf(stderr, "Could not find temporary directory to write files to\n");
+		return 1;
+	}
+
+	char tmp_dir[PATH_MAX];
+	memset(tmp_dir, '\0', PATH_MAX);
+
+	sprintf(tmp_dir, "%s/%s", env, "id_XXXXXX");
+
 	char device_filename[PATH_MAX];
 	memset(device_filename, '\0', PATH_MAX);
 
@@ -33,10 +50,9 @@ int main(int argc, char **argv) {
 	char src_filename[BLURAY_FILENAME_STRLEN];
 	memset(src_filename, '\0', BLURAY_FILENAME_STRLEN);
 
-	char tmp_template[] = "/tmp/id_XXXXXX";
 	int fd = 0;
 
-	char *str = mkdtemp(tmp_template);
+	char *str = mkdtemp(tmp_dir);
 	if(str == NULL) {
 		fprintf(stderr, "couldn't create temporary directory\n");
 	}
@@ -97,7 +113,7 @@ int main(int argc, char **argv) {
 
 		fprintf(stderr, "%s -> %s\n", clpi_filename, dest_filename);
 
-		fd = open(dest_filename, O_RDWR | O_CREAT | O_TRUNC, 0644);
+		fd = open(dest_filename, O_WRONLY | O_CREAT | O_APPEND | O_TRUNC | O_BINARY, 0644);
 
 		bd_file = bd_open_file_dec(bd, clpi_filename);
 
