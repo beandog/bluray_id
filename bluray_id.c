@@ -12,6 +12,10 @@
 #define BLURAY_M2TS_UNIT_SIZE 6144
 #define BLURAY_FILENAME_STRLEN 256
 
+#ifndef O_BINARY
+#define O_BINARY 0
+#endif
+
 int main(int argc, char **argv) {
 
 	char *env;
@@ -21,15 +25,14 @@ int main(int argc, char **argv) {
 		env = getenv("TMPDIR");
 	if(env == NULL)
 		env = getenv("TEMP");
-	if(env == NULL) {
-		fprintf(stderr, "Could not find temporary directory to write files to\n");
-		return 1;
-	}
 
 	char tmp_dir[PATH_MAX];
 	memset(tmp_dir, '\0', PATH_MAX);
 
-	sprintf(tmp_dir, "%s/%s", env, "id_XXXXXX");
+	if(env == NULL)
+		strncpy(tmp_dir, "/tmp/id_XXXXXX", PATH_MAX);
+	else
+		sprintf(tmp_dir, "%s/%s", env, "id_XXXXXX");
 
 	char device_filename[PATH_MAX];
 	memset(device_filename, '\0', PATH_MAX);
