@@ -6,17 +6,39 @@
 #include <stdbool.h>
 #include <limits.h>
 #include <fcntl.h>
-#include "libbluray/bluray.h"
-#include "libbluray/filesystem.h"
+#include <libbluray/bluray.h>
+#include <libbluray/filesystem.h>
 
 #define BLURAY_M2TS_UNIT_SIZE 6144
 #define BLURAY_FILENAME_STRLEN 256
+
+#if defined(__linux__)
+#define DEFAULT_BLURAY_DEVICE "/dev/sr0"
+#elif defined(__DragonFly__)
+#define DEFAULT_BLURAY_DEVICE "/dev/cd0"
+#elif defined(__FreeBSD__)
+#define DEFAULT_BLURAY_DEVICE "/dev/cd0"
+#elif defined(__NetBSD__)
+#define DEFAULT_BLURAY_DEVICE "/dev/cd0d"
+#elif defined(__OpenBSD__)
+#define DEFAULT_BLURAY_DEVICE "/dev/rcd0c"
+#elif defined(__APPLE__) && defined(__MACH__)
+#define DEFAULT_BLURAY_DEVICE "/dev/disk1"
+#elif defined(_WIN32) || defined(_WIN64) || defined(__CYGWIN__) || defined(__MSYS__)
+#define DEFAULT_BLURAY_DEVICE "D:\\"
+#else
+#define DEFAULT_BLURAY_DEVICE "/dev/sr0"
+#endif
 
 #ifndef O_BINARY
 #define O_BINARY 0
 #endif
 
 int main(int argc, char **argv) {
+
+	bool debug;
+	if(getenv("BLURAY_INFO_DEBUG"))
+		debug = true;
 
 	char *env;
 
@@ -38,7 +60,7 @@ int main(int argc, char **argv) {
 	memset(device_filename, '\0', PATH_MAX);
 
 	if(argc == 1)
-		strcpy(device_filename, "/dev/sr0");
+		strcpy(device_filename, DEFAULT_BLURAY_DEVICE);
 	else
 		strcpy(device_filename, argv[1]);
 
@@ -46,7 +68,7 @@ int main(int argc, char **argv) {
 	bd = bd_open(device_filename, NULL);
 
 	if (bd == NULL) {
-		fprintf(stderr, "bd_open() failed\n");
+		fprintf(stderr, "bd_open(%s) failed\n", device_filename);
 		return 1;
 	}
 
@@ -114,14 +136,21 @@ int main(int argc, char **argv) {
 
 		sprintf(dest_filename, "%s/%s", tmp_dirname, bdnd_dirent->d_name);
 
-		fprintf(stderr, "%s -> %s\n", clpi_filename, dest_filename);
+		if(debug)
+			fprintf(stderr, "%s -> %s\n", clpi_filename, dest_filename);
 
 		fd = open(dest_filename, O_WRONLY | O_CREAT | O_APPEND | O_TRUNC | O_BINARY, 0644);
+
+		if(fd == -1) {
+			fprintf(stderr, "Could not not open %s\n", dest_filename);
+			return 1;
+		}
 
 		bd_file = bd_open_file_dec(bd, clpi_filename);
 
 		if(bd_file == NULL) {
-			continue;
+			fprintf(stderr, "Could not open %s\n", clpi_filename);
+			return 1;
 		}
 
 		if(!strstr(bdnd_dirent->d_name, ".clpi"))
